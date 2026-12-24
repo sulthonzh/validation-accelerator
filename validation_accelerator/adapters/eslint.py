@@ -5,6 +5,7 @@ ESLint adapter for running JavaScript/TypeScript linting.
 import os
 import subprocess
 import sys
+import time
 from typing import Dict, List, Any, Optional
 from pathlib import Path
 
