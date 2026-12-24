@@ -13,7 +13,7 @@ jobs:
   test:
     # The two oldest versions of the matrix have no build for ubuntu-latest (Ubuntu 26.04).
     # ubuntu-24.04 carries every version of it.
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     strategy:
       fail-fast: false
