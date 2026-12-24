@@ -3,26 +3,28 @@ Configuration loader for Validation Accelerator.
 """
 
 import os
-import yaml
-from typing import Dict, Any, Optional
-from pathlib import Path
 from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Dict, Optional
 
-from ..core.scheduler import SchedulerStrategy, SchedulerConfig
+import yaml
+
+from ..core.scheduler import SchedulerConfig, SchedulerStrategy
 
 
 @dataclass
 class ValidationConfig:
     """Main configuration for Validation Accelerator."""
+
     scheduler: SchedulerConfig
     adapters: Dict[str, Dict[str, Any]]
     phases: Dict[str, list]
     excludes: list
     timeout: int
     working_directory: str
-    
+
     @classmethod
-    def default(cls) -> 'ValidationConfig':
+    def default(cls) -> "ValidationConfig":
         """Create default configuration."""
         return cls(
             scheduler=SchedulerConfig(
@@ -49,42 +51,38 @@ class ValidationConfig:
                     "fast_checks": 30,
                     "medium_checks": 300,
                     "slow_checks": 600,
-                }
+                },
             ),
             adapters={
                 "pytest": {
                     "enabled": True,
                     "timeout": 120,
                     "extra_args": ["-x", "--tb=short"],
-                    "markers": ["unit", "integration", "e2e"]
+                    "markers": ["unit", "integration", "e2e"],
                 },
                 "eslint": {
                     "enabled": True,
                     "timeout": 60,
                     "config_file": ".eslintrc",
                     "extra_args": ["--no-color", "--format=compact"],
-                    "extensions": [".js", ".ts", ".jsx", ".tsx"]
+                    "extensions": [".js", ".ts", ".jsx", ".tsx"],
                 },
-                "mock": {
-                    "enabled": True,
-                    "timeout": 10,
-                    "simulate_timeout": False
-                }
+                "mock": {"enabled": True, "timeout": 10, "simulate_timeout": False},
             },
             phases={
                 "fast_checks": ["syntax_check", "import_validation", "type_checking"],
                 "medium_checks": ["static_analysis", "unit_tests"],
-                "slow_checks": ["integration_tests", "e2e_tests"]
+                "slow_checks": ["integration_tests", "e2e_tests"],
             },
             excludes=["node_modules", ".git", "dist", "build", "__pycache__"],
             timeout=300,
-            working_directory="."
+            working_directory=".",
         )
 
 
 class ConfigLoader:
     """Load and validate configuration files."""
-    
+
     def __init__(self):
         self.config_file_paths = [
             ".validation-accelerator.yaml",
@@ -92,16 +90,16 @@ class ConfigLoader:
             "validation-accelerator.yaml",
             "validation-accelerator.yml",
             ".va-config.yaml",
-            ".va-config.yml"
+            ".va-config.yml",
         ]
-    
+
     def load_config(self, config_path: Optional[str] = None) -> ValidationConfig:
         """
         Load configuration from file or use defaults.
-        
+
         Args:
             config_path: Optional path to configuration file
-            
+
         Returns:
             ValidationConfig instance
         """
@@ -109,22 +107,22 @@ class ConfigLoader:
             return self._load_from_file(config_path)
         else:
             return self._load_from_default_locations()
-    
+
     def _load_from_file(self, config_path: str) -> ValidationConfig:
         """
         Load configuration from a specific file.
         """
         if not os.path.exists(config_path):
             raise FileNotFoundError(f"Configuration file not found: {config_path}")
-        
-        with open(config_path, 'r', encoding='utf-8') as f:
+
+        with open(config_path, "r", encoding="utf-8") as f:
             try:
                 config_data = yaml.safe_load(f)
             except yaml.YAMLError as e:
                 raise ValueError(f"Invalid YAML in configuration file: {e}")
-        
+
         return self._parse_config(config_data)
-    
+
     def _load_from_default_locations(self) -> ValidationConfig:
         """
         Load configuration from default locations.
@@ -132,122 +130,139 @@ class ConfigLoader:
         for config_path in self.config_file_paths:
             if os.path.exists(config_path):
                 return self._load_from_file(config_path)
-        
+
         current_dir = Path.cwd()
         for parent in current_dir.parents:
             for config_path in self.config_file_paths:
                 full_path = parent / config_path
                 if full_path.exists():
                     return self._load_from_file(str(full_path))
-        
+
         return ValidationConfig.default()
-    
+
     def _parse_config(self, config_data: Dict[str, Any]) -> ValidationConfig:
         """
         Parse configuration data into ValidationConfig.
         """
-        scheduler_config = self._parse_scheduler_config(config_data.get('strategies', {}))
-        
-        adapters_config = config_data.get('adapters', {})
-        
-        phases_config = config_data.get('phases', {})
-        
-        excludes = config_data.get('excludes', ValidationConfig.default().excludes)
-        
-        timeout = config_data.get('timeout', ValidationConfig.default().timeout)
-        
-        working_directory = config_data.get('working_directory', '.')
-        
+        scheduler_config = self._parse_scheduler_config(
+            config_data.get("strategies", {})
+        )
+
+        adapters_config = config_data.get("adapters", {})
+
+        phases_config = config_data.get("phases", {})
+
+        excludes = config_data.get("excludes", ValidationConfig.default().excludes)
+
+        timeout = config_data.get("timeout", ValidationConfig.default().timeout)
+
+        working_directory = config_data.get("working_directory", ".")
+
         return ValidationConfig(
             scheduler=scheduler_config,
             adapters=adapters_config,
             phases=phases_config,
             excludes=excludes,
             timeout=timeout,
-            working_directory=working_directory
+            working_directory=working_directory,
         )
-    
-    def _parse_scheduler_config(self, strategies_config: Dict[str, Any]) -> SchedulerConfig:
+
+    def _parse_scheduler_config(
+        self, strategies_config: Dict[str, Any]
+    ) -> SchedulerConfig:
         """
         Parse scheduler configuration.
         """
-        strategy_name = strategies_config.get('strategy', 'risk_based')
+        strategy_name = strategies_config.get("strategy", "risk_based")
         try:
             strategy = SchedulerStrategy(strategy_name)
         except ValueError:
             strategy = SchedulerStrategy.RISK_BASED
-        
-        max_concurrent = strategies_config.get('max_concurrent', 4)
-        
-        timeout = strategies_config.get('timeout', 300)
-        
-        priority_factors = strategies_config.get('priority_factors', 
-                                              ValidationConfig.default().scheduler.priority_factors)
-        
-        dependency_groups = strategies_config.get('dependency_groups', 
-                                               ValidationConfig.default().scheduler.dependency_groups)
-        
-        phase_timeout = strategies_config.get('phase_timeout', 
-                                            ValidationConfig.default().scheduler.phase_timeout)
-        
+
+        max_concurrent = strategies_config.get("max_concurrent", 4)
+
+        timeout = strategies_config.get("timeout", 300)
+
+        priority_factors = strategies_config.get(
+            "priority_factors", ValidationConfig.default().scheduler.priority_factors
+        )
+
+        dependency_groups = strategies_config.get(
+            "dependency_groups", ValidationConfig.default().scheduler.dependency_groups
+        )
+
+        phase_timeout = strategies_config.get(
+            "phase_timeout", ValidationConfig.default().scheduler.phase_timeout
+        )
+
         return SchedulerConfig(
             strategy=strategy,
             max_concurrent=max_concurrent,
             timeout=timeout,
             priority_factors=priority_factors,
             dependency_groups=dependency_groups,
-            phase_timeout=phase_timeout
+            phase_timeout=phase_timeout,
         )
-    
+
     def validate_config(self, config: ValidationConfig) -> bool:
         """
         Validate configuration.
-        
+
         Args:
             config: Configuration to validate
-            
+
         Returns:
             True if configuration is valid, False otherwise
         """
         try:
-            if not isinstance(config.scheduler.max_concurrent, int) or config.scheduler.max_concurrent <= 0:
+            if (
+                not isinstance(config.scheduler.max_concurrent, int)
+                or config.scheduler.max_concurrent <= 0
+            ):
                 return False
-            
-            if not isinstance(config.scheduler.timeout, int) or config.scheduler.timeout <= 0:
+
+            if (
+                not isinstance(config.scheduler.timeout, int)
+                or config.scheduler.timeout <= 0
+            ):
                 return False
-            
+
             for adapter_name, adapter_config in config.adapters.items():
                 if not isinstance(adapter_config, dict):
                     return False
-                
-                if 'enabled' in adapter_config and not isinstance(adapter_config['enabled'], bool):
+
+                if "enabled" in adapter_config and not isinstance(
+                    adapter_config["enabled"], bool
+                ):
                     return False
-                
-                if 'timeout' in adapter_config and not isinstance(adapter_config['timeout'], (int, type(None))):
+
+                if "timeout" in adapter_config and not isinstance(
+                    adapter_config["timeout"], (int, type(None))
+                ):
                     return False
-            
+
             if not isinstance(config.phases, dict):
                 return False
-            
+
             for phase_name, phase_tasks in config.phases.items():
                 if not isinstance(phase_tasks, list):
                     return False
-            
+
             if not isinstance(config.excludes, list):
                 return False
-            
+
             if not isinstance(config.working_directory, str):
                 return False
-            
+
             return True
-            
+
         except Exception:
             return False
-    
+
     def get_config_schema(self) -> Dict[str, Any]:
         """
         Get the configuration schema for validation.
-        
+
         Returns:
             JSON schema for configuration
         """
@@ -259,36 +274,34 @@ class ConfigLoader:
                     "properties": {
                         "strategy": {
                             "type": "string",
-                            "enum": ["risk_based", "parallel", "sequential", "adaptive"],
-                            "default": "risk_based"
+                            "enum": [
+                                "risk_based",
+                                "parallel",
+                                "sequential",
+                                "adaptive",
+                            ],
+                            "default": "risk_based",
                         },
                         "max_concurrent": {
                             "type": "integer",
                             "minimum": 1,
                             "maximum": 16,
-                            "default": 4
+                            "default": 4,
                         },
-                        "timeout": {
-                            "type": "integer",
-                            "minimum": 1,
-                            "default": 300
-                        },
+                        "timeout": {"type": "integer", "minimum": 1, "default": 300},
                         "priority_factors": {
                             "type": "object",
-                            "additionalProperties": {"type": "number"}
+                            "additionalProperties": {"type": "number"},
                         },
                         "dependency_groups": {
                             "type": "array",
-                            "items": {
-                                "type": "array",
-                                "items": {"type": "string"}
-                            }
+                            "items": {"type": "array", "items": {"type": "string"}},
                         },
                         "phase_timeout": {
                             "type": "object",
-                            "additionalProperties": {"type": "integer"}
-                        }
-                    }
+                            "additionalProperties": {"type": "integer"},
+                        },
+                    },
                 },
                 "adapters": {
                     "type": "object",
@@ -297,23 +310,23 @@ class ConfigLoader:
                         "properties": {
                             "enabled": {"type": "boolean"},
                             "timeout": {"type": "integer"},
-                            "extra_args": {"type": "array", "items": {"type": "string"}},
-                            "config_file": {"type": "string"}
-                        }
-                    }
+                            "extra_args": {
+                                "type": "array",
+                                "items": {"type": "string"},
+                            },
+                            "config_file": {"type": "string"},
+                        },
+                    },
                 },
                 "phases": {
                     "type": "object",
                     "additionalProperties": {
                         "type": "array",
-                        "items": {"type": "string"}
-                    }
+                        "items": {"type": "string"},
+                    },
                 },
-                "excludes": {
-                    "type": "array",
-                    "items": {"type": "string"}
-                },
+                "excludes": {"type": "array", "items": {"type": "string"}},
                 "timeout": {"type": "integer"},
-                "working_directory": {"type": "string"}
-            }
+                "working_directory": {"type": "string"},
+            },
         }

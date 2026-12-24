@@ -6,7 +6,7 @@ import subprocess
 import unittest
 from unittest.mock import patch
 
-from validation_accelerator.adapters.base import ValidationTask, ValidationResultStatus
+from validation_accelerator.adapters.base import ValidationResultStatus, ValidationTask
 from validation_accelerator.adapters.eslint import ESLintAdapter
 
 
@@ -28,8 +28,11 @@ class TestESLintAdapter(unittest.TestCase):
             args=["eslint", "src"], returncode=0, stdout="0 problems", stderr=""
         )
 
-        with patch.object(self.adapter, "_get_eslint_version", return_value="9.18.0"), patch(
-            "validation_accelerator.adapters.eslint.subprocess.run", return_value=completed
+        with patch.object(
+            self.adapter, "_get_eslint_version", return_value="9.18.0"
+        ), patch(
+            "validation_accelerator.adapters.eslint.subprocess.run",
+            return_value=completed,
         ):
             result = self.adapter.validate(task)
 
